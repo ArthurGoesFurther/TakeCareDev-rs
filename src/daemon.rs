@@ -57,6 +57,8 @@ struct Daemon {
     tray_menu: Option<Menu>,
     info: Info,
     settings_win: Option<(u64, Proc)>,
+    intro: Option<(u64, Proc)>,
+    settings_after_intro: bool,
     face: Option<Face>,
     brk: Option<Break>,
     next_id: u64,
@@ -104,6 +106,8 @@ pub fn run() {
         tray_menu: None,
         info,
         settings_win: None,
+        intro: None,
+        settings_after_intro: false,
         face: None,
         brk: None,
         next_id: 0,
@@ -142,7 +146,9 @@ pub fn run() {
         d.apply_autostart(true);
     }
     if first_run {
-        d.open_settings();
+        // The intro comes first; the settings window opens when it ends (or is skipped).
+        d.settings_after_intro = true;
+        d.open_intro();
         let (title, body) = (d.t("notify.runningTitle", &[]), d.t("notify.runningBody", &[]));
         notify(&title, &body);
     }
@@ -211,6 +217,10 @@ impl Daemon {
         self.end_break(None);
         if let Some((_, mut p)) = self.settings_win.take() {
             p.kill();
+            let _ = p.child.wait();
+        }
+        if let Some((_, mut p)) = self.intro.take() {
+            p.kill_tree();
             let _ = p.child.wait();
         }
     }
@@ -422,9 +432,25 @@ impl Daemon {
             Cmd::Resume => self.sched.resume(now()),
             Cmd::Reset => self.sched.reset_timers(),
             Cmd::Settings => self.open_settings(),
+            Cmd::Intro => self.open_intro(),
             Cmd::Quit => {}
         }
         self.refresh();
+    }
+
+    fn open_intro(&mut self) {
+        if self.intro.is_some() {
+            return;
+        }
+        let args = vec!["intro".to_string(), "--lang".to_string(), self.lang()];
+        match self.spawn(&args) {
+            Some(started) => self.intro = Some(started),
+            None if self.settings_after_intro => {
+                self.settings_after_intro = false;
+                self.open_settings();
+            }
+            None => {}
+        }
     }
 
     fn open_settings(&mut self) {
@@ -497,6 +523,13 @@ impl Daemon {
                 self.stats.bump("eyes");
             }
             self.sched.finish_eye();
+        } else if self.intro.as_ref().is_some_and(|(iid, _)| *iid == id) {
+            if let Some((_, mut p)) = self.intro.take() {
+                let _ = p.child.wait();
+            }
+            if std::mem::take(&mut self.settings_after_intro) {
+                self.open_settings();
+            }
         } else if self.settings_win.as_ref().is_some_and(|(sid, _)| *sid == id) {
             if let Some((_, mut p)) = self.settings_win.take() {
                 let _ = p.child.wait();
@@ -589,6 +622,7 @@ impl Daemon {
         });
         items.push(action("tray.reset", true, CmdKey::Reset));
         items.push(Item::Sep);
+        items.push(action("tray.intro", true, CmdKey::Intro));
         items.push(action("tray.settings", true, CmdKey::Settings));
         items.push(action("tray.quit", true, CmdKey::Quit));
         Menu { items, sleeping: status.paused }

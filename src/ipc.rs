@@ -73,6 +73,13 @@ impl Proc {
     pub fn kill(&mut self) {
         let _ = self.child.kill();
     }
+
+    /// Like `kill`, but also stops what the window started itself (the intro's music player).
+    pub fn kill_tree(&mut self) {
+        #[cfg(unix)]
+        let _ = Command::new("pkill").args(["-P", &self.child.id().to_string()]).status();
+        self.kill();
+    }
 }
 
 /// Starts `takecaredev <args>` as a window process. `on_line` sees each line it prints;

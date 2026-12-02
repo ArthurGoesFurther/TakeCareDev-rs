@@ -11,6 +11,7 @@ pub enum Cmd {
     Pause(Option<f64>),
     Resume,
     Reset,
+    Intro,
     Settings,
     Quit,
 }
@@ -25,7 +26,7 @@ pub enum Item {
 
 /// `Cmd` without payload floats, so menus can be compared to skip needless rebuilds.
 #[derive(Clone, Debug, PartialEq)]
-pub enum CmdKey { EyeNow, WalkNow, SkipBreak, Pause(Option<u32>), Resume, Reset, Settings, Quit }
+pub enum CmdKey { EyeNow, WalkNow, SkipBreak, Pause(Option<u32>), Resume, Reset, Intro, Settings, Quit }
 
 impl CmdKey {
     pub fn cmd(&self) -> Cmd {
@@ -36,6 +37,7 @@ impl CmdKey {
             CmdKey::Pause(m) => Cmd::Pause(m.map(f64::from)),
             CmdKey::Resume => Cmd::Resume,
             CmdKey::Reset => Cmd::Reset,
+            CmdKey::Intro => Cmd::Intro,
             CmdKey::Settings => Cmd::Settings,
             CmdKey::Quit => Cmd::Quit,
         }

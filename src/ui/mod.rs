@@ -1,6 +1,8 @@
 //! Window processes: each one is a small eframe app started by the daemon.
 pub mod break_screen;
 pub mod face;
+pub mod intro;
+mod intro_art;
 pub mod settings;
 
 use crate::sprite::Raster;

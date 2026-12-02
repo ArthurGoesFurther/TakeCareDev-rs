@@ -9,6 +9,7 @@ mod exercises;
 mod i18n;
 mod ipc;
 mod notify;
+mod music;
 mod platform;
 mod png;
 mod scheduler;
@@ -27,6 +28,7 @@ fn main() {
         Some("settings") => ui::settings::run(),
         // Build-time helper: `takecaredev icon <out.png> <size>` writes the app icon (size a multiple of 32).
         Some("icon") => write_icon(&args[1..]),
+        Some("intro") => ui::intro::run(&args[1..]),
         _ => run_daemon(),
     }
 }
