@@ -62,7 +62,6 @@ struct Daemon {
     info: Info,
     settings_win: Option<(u64, Proc)>,
     intro: Option<(u64, Proc)>,
-    settings_after_intro: bool,
     /// Version of a newer release, shown in the tray menu.
     update: Option<String>,
     face: Option<Face>,
@@ -113,7 +112,6 @@ pub fn run() {
         info,
         settings_win: None,
         intro: None,
-        settings_after_intro: false,
         update: None,
         face: None,
         brk: None,
@@ -160,10 +158,15 @@ pub fn run() {
     if d.store.current.autostart {
         d.apply_autostart(true);
     }
-    if first_run {
-        // The intro comes first; the settings window opens when it ends (or is skipped).
-        d.settings_after_intro = true;
+    // The intro is shown once per installation, judged by a flag and not by "settings.json is new":
+    // people who had an older version (or whose settings file already exists) get it too.
+    if !d.store.current.intro_seen {
+        let mut seen = d.store.current.clone();
+        seen.intro_seen = true;
+        d.store.update(seen);
         d.open_intro();
+    }
+    if first_run {
         let (title, body) = (d.t("notify.runningTitle", &[]), d.t("notify.runningBody", &[]));
         notify(&title, &body);
     }
@@ -487,11 +490,7 @@ impl Daemon {
         let args = vec!["intro".to_string(), "--lang".to_string(), self.lang()];
         match self.spawn(&args) {
             Some(started) => self.intro = Some(started),
-            None if self.settings_after_intro => {
-                self.settings_after_intro = false;
-                self.open_settings();
-            }
-            None => {}
+            None => self.open_settings(),
         }
     }
 
@@ -512,7 +511,8 @@ impl Daemon {
 
     fn from_child(&mut self, id: u64, msg: FromChild) {
         match msg {
-            FromChild::Update(next) => {
+            FromChild::Update(mut next) => {
+                next.intro_seen = self.store.current.intro_seen;
                 let prev = self.store.current.clone();
                 let current = self.store.update(next);
                 self.sched.settings = current.clone();
@@ -572,9 +572,8 @@ impl Daemon {
             if let Some((_, mut p)) = self.intro.take() {
                 let _ = p.child.wait();
             }
-            if std::mem::take(&mut self.settings_after_intro) {
-                self.open_settings();
-            }
+            // "Let's go" (or skipping) leads to the settings, on first launch and on replays alike.
+            self.open_settings();
         } else if self.settings_win.as_ref().is_some_and(|(sid, _)| *sid == id) {
             if let Some((_, mut p)) = self.settings_win.take() {
                 let _ = p.child.wait();

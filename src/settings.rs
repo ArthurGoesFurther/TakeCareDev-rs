@@ -76,6 +76,8 @@ pub struct Settings {
     pub autostart: bool,
     /// Look once a day whether a newer release exists (see `update.rs`).
     pub check_updates: bool,
+    /// The intro has been shown once (on first launch, or after updating from a version without it).
+    pub intro_seen: bool,
     pub eyes: Eyes,
     pub walk: Walk,
     pub idle: Idle,
@@ -125,6 +127,7 @@ impl Default for Settings {
             language: "auto".into(),
             autostart: false,
             check_updates: true,
+            intro_seen: false,
             eyes: Eyes::default(),
             walk: Walk::default(),
             idle: Idle::default(),
