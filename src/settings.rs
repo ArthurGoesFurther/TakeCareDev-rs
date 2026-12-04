@@ -74,6 +74,8 @@ pub struct Idle {
 pub struct Settings {
     pub language: String,
     pub autostart: bool,
+    /// Look once a day whether a newer release exists (see `update.rs`).
+    pub check_updates: bool,
     pub eyes: Eyes,
     pub walk: Walk,
     pub idle: Idle,
@@ -122,6 +124,7 @@ impl Default for Settings {
         Self {
             language: "auto".into(),
             autostart: false,
+            check_updates: true,
             eyes: Eyes::default(),
             walk: Walk::default(),
             idle: Idle::default(),

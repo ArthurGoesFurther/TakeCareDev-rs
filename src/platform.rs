@@ -62,6 +62,24 @@ pub fn quiet(program: &str) -> Command {
     cmd
 }
 
+/// Opens `url` in the default browser. Fire and forget.
+pub fn open_url(url: &str) {
+    let mut cmd = if cfg!(target_os = "macos") {
+        let mut c = quiet("open");
+        c.arg(url);
+        c
+    } else if cfg!(target_os = "windows") {
+        let mut c = quiet("cmd");
+        c.args(["/C", "start", "", url]);
+        c
+    } else {
+        let mut c = quiet("xdg-open");
+        c.arg(url);
+        c
+    };
+    let _ = cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(|mut c| std::thread::spawn(move || c.wait()));
+}
+
 #[allow(dead_code)] // only some platforms read idle time or the like through a helper command
 fn run(program: &str, args: &[&str]) -> Option<String> {
     let out = quiet(program).args(args).output().ok().filter(|o| o.status.success())?;

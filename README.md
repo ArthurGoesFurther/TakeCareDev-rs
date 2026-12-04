@@ -38,6 +38,9 @@ touches the CPU while it waits.
 - Choose which exercises to show, their order, face size, a screen corner instead of the cursor,
   hint bubble and sound.
 - English and Russian UI.
+- **Update notice.** Once a day it asks github.com which release is the latest; if a newer one exists, the
+  tray menu gets a "download" item. Nothing is installed automatically, and the check can be turned off in
+  Settings.
 
 Every interval and duration is configurable: tray → "Settings…", or launch the app again.
 
@@ -146,7 +149,9 @@ TCDEV_DATA_DIR=/tmp/tc cargo run --release   # separate settings profile
 scripts/macos-app.sh /Applications           # macOS: build and install TakeCareDev.app
 ```
 
-Pushing a `v*` tag builds all three platforms on GitHub Actions and publishes a release.
+Pushing a `v*` tag builds all three platforms on GitHub Actions and publishes a release. The tag must
+match the version in `Cargo.toml` (the app compares it with the latest release to offer updates); the
+build fails otherwise.
 
 ### Platform notes
 

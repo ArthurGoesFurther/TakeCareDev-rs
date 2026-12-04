@@ -310,6 +310,7 @@ impl eframe::App for SettingsApp {
                         });
                     });
                     row(ui, &t("set.autostart"), None, true, |ui| drop(ui.checkbox(&mut s.autostart, "")));
+                    row(ui, &t("set.checkUpdates"), Some(t("set.checkUpdates.note")), true, |ui| drop(ui.checkbox(&mut s.check_updates, "")));
                 });
             });
         });

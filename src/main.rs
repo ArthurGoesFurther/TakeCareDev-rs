@@ -19,6 +19,7 @@ mod sprite;
 mod store;
 mod tray;
 mod ui;
+mod update;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -29,6 +30,7 @@ fn main() {
         // Build-time helper: `takecaredev icon <out.png> <size>` writes the app icon (size a multiple of 32).
         Some("icon") => write_icon(&args[1..]),
         Some("intro") => ui::intro::run(&args[1..]),
+        Some("check-update") => update::print_check(),
         _ => run_daemon(),
     }
 }

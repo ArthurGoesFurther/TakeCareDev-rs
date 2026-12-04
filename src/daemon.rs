@@ -23,6 +23,10 @@ enum Ev {
     Cmd(Cmd),
     FromChild(u64, FromChild),
     Exited(u64),
+    /// Time for the daily "is there a newer release?" look.
+    CheckUpdate,
+    /// A newer release than the running one, if any (None: up to date or unknown).
+    UpdateFound(Option<String>),
 }
 
 struct Face {
@@ -59,6 +63,8 @@ struct Daemon {
     settings_win: Option<(u64, Proc)>,
     intro: Option<(u64, Proc)>,
     settings_after_intro: bool,
+    /// Version of a newer release, shown in the tray menu.
+    update: Option<String>,
     face: Option<Face>,
     brk: Option<Break>,
     next_id: u64,
@@ -108,6 +114,7 @@ pub fn run() {
         settings_win: None,
         intro: None,
         settings_after_intro: false,
+        update: None,
         face: None,
         brk: None,
         next_id: 0,
@@ -130,6 +137,14 @@ pub fn run() {
     std::thread::spawn(move || {
         for _ in listener.incoming().flatten() {
             let _ = tx2.send(Ev::Cmd(Cmd::Settings));
+        }
+    });
+    let tx4 = tx.clone();
+    std::thread::spawn(move || {
+        // First look shortly after start-up, then once a day.
+        std::thread::sleep(Duration::from_secs(20));
+        while tx4.send(Ev::CheckUpdate).is_ok() {
+            std::thread::sleep(Duration::from_secs(24 * 3600));
         }
     });
     let tx3 = tx.clone();
@@ -208,6 +223,8 @@ impl Daemon {
                 }
                 Ev::FromChild(id, msg) => self.from_child(id, msg),
                 Ev::Exited(id) => self.exited(id),
+                Ev::CheckUpdate => self.check_update(),
+                Ev::UpdateFound(version) => self.update_found(version),
             }
         }
     }
@@ -433,8 +450,33 @@ impl Daemon {
             Cmd::Reset => self.sched.reset_timers(),
             Cmd::Settings => self.open_settings(),
             Cmd::Intro => self.open_intro(),
+            Cmd::Update => platform::open_url(crate::update::RELEASES_URL),
             Cmd::Quit => {}
         }
+        self.refresh();
+    }
+
+    fn check_update(&mut self) {
+        if !self.store.current.check_updates {
+            return;
+        }
+        let tx = self.tx.clone();
+        // curl may take a few seconds; the event loop must not wait for it.
+        std::thread::spawn(move || {
+            let newer = crate::update::latest().filter(|v| crate::update::is_newer(v, crate::update::CURRENT));
+            let _ = tx.send(Ev::UpdateFound(newer));
+        });
+    }
+
+    fn update_found(&mut self, version: Option<String>) {
+        if !self.store.current.check_updates || version == self.update {
+            return;
+        }
+        if let Some(v) = &version {
+            eprintln!("[tcdev] update available: {v} (running {})", crate::update::CURRENT);
+            notify(&self.t("notify.updateTitle", &[]), &self.t("notify.updateBody", &[v]));
+        }
+        self.update = version;
         self.refresh();
     }
 
@@ -474,6 +516,9 @@ impl Daemon {
                 let prev = self.store.current.clone();
                 let current = self.store.update(next);
                 self.sched.settings = current.clone();
+                if !current.check_updates {
+                    self.update = None;
+                }
                 if current.autostart != prev.autostart {
                     self.apply_autostart(current.autostart);
                 }
@@ -596,6 +641,10 @@ impl Daemon {
                 Item::Label(left(status.walk_left, "tray.walkIn", "tray.walkOff")),
             ]
         };
+        if let Some(v) = &self.update {
+            let download = Item::Action { label: tr(&lang, "tray.update", &[v]), enabled: true, cmd: CmdKey::Update };
+            items.splice(0..0, [download, Item::Sep]);
+        }
         let busy = status.busy.is_some();
         let action = |key: &str, enabled: bool, cmd: CmdKey| Item::Action { label: tr(&lang, key, &[]), enabled, cmd };
         items.push(Item::Label(tr(&lang, "tray.today", &[&today.eyes, &today.walks])));
