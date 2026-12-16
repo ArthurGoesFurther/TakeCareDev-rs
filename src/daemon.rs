@@ -558,7 +558,8 @@ impl Daemon {
                 match action.as_str() {
                     "snooze" => self.end_break(Some(WalkResult::Snoozed)),
                     "skip" => self.end_break(Some(WalkResult::Skipped)),
-                    "finish" if Self::break_view(b).can_finish_early() => self.end_break(Some(WalkResult::Done)),
+                    // A quick stretch can take less than the whole break: it still counts.
+                    "finish" => self.end_break(Some(WalkResult::Done)),
                     _ => {}
                 }
             }

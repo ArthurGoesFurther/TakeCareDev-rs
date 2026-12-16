@@ -38,15 +38,6 @@ pub struct BreakView {
     pub lang: String,
 }
 
-/// Break time that must really pass before "done early" counts as a break and not a skip.
-const MIN_BREAK_SEC: f64 = 60.0;
-
-impl BreakView {
-    pub fn can_finish_early(&self) -> bool {
-        !self.done && self.total - self.remaining >= MIN_BREAK_SEC.min(self.total / 2.0)
-    }
-}
-
 /// Daemon → window.
 #[derive(Debug, Serialize, Deserialize)]
 pub enum ToChild {

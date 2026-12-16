@@ -105,11 +105,16 @@ impl Sprite {
 
 /// Retro ink-outlined button shared by the break card and the settings window.
 pub fn pixel_button(ui: &mut egui::Ui, text: &str, primary: bool) -> egui::Response {
+    pixel_button_w(ui, text, primary, 0.0)
+}
+
+/// `pixel_button` at least `width` wide.
+pub fn pixel_button_w(ui: &mut egui::Ui, text: &str, primary: bool, width: f32) -> egui::Response {
     let color = if primary { Color32::WHITE } else { INK };
     let button = egui::Button::new(egui::RichText::new(text).color(color).size(14.0).strong())
         .fill(if primary { ACCENT } else { Color32::WHITE })
         .stroke(egui::Stroke::new(2.0, INK))
         .corner_radius(8.0)
-        .min_size(egui::vec2(0.0, 34.0));
+        .min_size(egui::vec2(width, 34.0));
     ui.add(button)
 }

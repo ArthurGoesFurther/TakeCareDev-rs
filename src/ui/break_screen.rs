@@ -1,5 +1,5 @@
 //! The walking-break card (or a full-screen cover per monitor in strict mode).
-use super::{ACCENT, INK, MUTED, PAPER, Sprite, TRACK, pixel_button};
+use super::{ACCENT, INK, MUTED, PAPER, Sprite, TRACK, pixel_button, pixel_button_w};
 use crate::exercises::{Brows, Lids, Mouth, Pose};
 use crate::i18n::{format_clock, tip, tr};
 use crate::ipc::{self, BreakView, FromChild, ToChild};
@@ -150,15 +150,19 @@ impl eframe::App for BreakApp {
                     let status = if s.done { String::new() } else { tr(lang, status_key, &[]) };
                     ui.label(RichText::new(status).size(13.0).color(status_color));
                     ui.add_space(12.0);
+                    if !s.done && !s.strict {
+                        // The main way out: a quick stretch can take less than the whole timer.
+                        if pixel_button_w(ui, &tr(lang, "break.finish", &[]), true, ui.available_width()).clicked() && armed {
+                            action = Some("finish");
+                        }
+                        ui.add_space(8.0);
+                    }
                     ui.horizontal(|ui| {
                         let snooze = tr(lang, "break.snooze", &[&tr(lang, "time.min", &[&s.snooze_min])]);
                         let buttons: Vec<(&str, String, bool)> = if s.done {
                             vec![("close", tr(lang, "break.close", &[]), true)]
                         } else if s.strict {
                             vec![]
-                        } else if s.can_finish_early() {
-                            // Already walked a bit: snoozing makes no sense now, finishing does.
-                            vec![("finish", tr(lang, "break.finish", &[]), true), ("skip", tr(lang, "break.skip", &[]), false)]
                         } else {
                             vec![("snooze", snooze, false), ("skip", tr(lang, "break.skip", &[]), false)]
                         };
