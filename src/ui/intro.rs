@@ -1,4 +1,4 @@
-//! The intro: a short pixel animation with an 8-bit tune. Shown on the first launch, and from the
+//! The intro: a short pixel animation with music. Shown on the first launch, and from the
 //! tray menu ("Show the intro"). Esc or "Skip" closes it.
 //! `takecaredev intro [--lang ru|en] [--mute]`; `--frames <dir>` writes still frames instead.
 use super::intro_art::{self as art, Canvas, H, W};
@@ -17,7 +17,11 @@ struct IntroApp {
     lang: String,
     sprite: Sprite,
     born: Option<Instant>,
+    /// The decoded track arrives here: decoding takes a moment, the animation does not wait for it.
+    tune_rx: std::sync::mpsc::Receiver<Vec<i16>>,
     tune: Vec<i16>,
+    /// Intro time at which the track's 0:00 played.
+    tune_at: Option<f32>,
     music_on: bool,
     player: Option<sound::Player>,
     placed: bool,
@@ -40,9 +44,10 @@ pub fn run(args: &[String]) {
         .with_inner_size([W as f32 * SCALE, H as f32 * SCALE])
         .with_resizable(false);
     let auto_close = value(args, "--auto-close").and_then(|v| v.parse().ok());
-    let tune = music::render();
+    let (tx, tune_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || drop(tx.send(music::render())));
     super::run("TakeCareDev", viewport, false, move |_| {
-        Box::new(IntroApp { lang, sprite: Sprite::default(), born: None, tune, music_on, player: None, placed: false, auto_close })
+        Box::new(IntroApp { lang, sprite: Sprite::default(), born: None, tune_rx, tune: vec![], tune_at: None, music_on, player: None, placed: false, auto_close })
     });
 }
 
@@ -64,9 +69,13 @@ impl IntroApp {
         tr(&self.lang, key, &[])
     }
 
-    /// Starts (or restarts at the right place) the tune for time `t`.
+    /// Plays the track from intro time `t`; its 0:00 is the moment it first started.
     fn start_music(&mut self, t: f32) {
-        let from = (t.max(0.0) * sound::RATE as f32) as usize;
+        if self.tune.is_empty() {
+            return; // still decoding: it starts by itself once ready
+        }
+        let at = *self.tune_at.get_or_insert(t);
+        let from = ((t - at).max(0.0) * sound::RATE as f32) as usize;
         self.player = self.tune.get(from..).filter(|rest| !rest.is_empty()).and_then(|rest| sound::play(&sound::encode_wav(rest)));
     }
 
@@ -89,10 +98,12 @@ impl eframe::App for IntroApp {
                 ctx.send_viewport_cmd(center);
             }
         }
-        let first_frame = self.born.is_none();
         let t = self.born.get_or_insert_with(Instant::now).elapsed().as_secs_f32();
-        if first_frame && self.music_on {
-            self.start_music(0.0);
+        if let Ok(tune) = self.tune_rx.try_recv() {
+            self.tune = tune;
+            if self.music_on {
+                self.start_music(t);
+            }
         }
         let auto = self.auto_close.is_some_and(|limit| t >= limit);
         if auto || ctx.input(|i| i.key_pressed(egui::Key::Escape) || i.viewport().close_requested()) {
