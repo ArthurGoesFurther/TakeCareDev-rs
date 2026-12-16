@@ -1,11 +1,11 @@
 //! The settings window: header with a live preview face, then the form.
-use super::{ACCENT, MUTED, Sprite};
+use super::{ACCENT, INK, MUTED, PAPER, Sprite, TRACK, pixel_button};
 use crate::exercises::{self, EXERCISE_IDS, Lids, Pose, pose_at};
 use crate::i18n::{format_clock, tr};
 use crate::ipc::{self, FromChild, Info, StatusMsg, ToChild};
 use crate::settings::*;
 use crate::sprite::{FACE_H, FACE_W, draw_face};
-use eframe::egui::{self, Align, Color32, DragValue, Layout, RichText, Ui, ViewportCommand, vec2};
+use eframe::egui::{self, Align, Color32, DragValue, Layout, RichText, Stroke, Ui, ViewportCommand, vec2};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
@@ -29,8 +29,9 @@ pub fn run() {
     super::run("TakeCareDev", viewport, false, |ctx| {
         let repaint = ctx.clone();
         let rx = ipc::listen(move || repaint.request_repaint());
+        // Always paper and ink, like the break card, whatever the system theme.
+        ctx.set_theme(egui::Theme::Light);
         ctx.set_visuals_of(egui::Theme::Light, visuals(egui::Visuals::light()));
-        ctx.set_visuals_of(egui::Theme::Dark, visuals(egui::Visuals::dark()));
         Box::new(SettingsApp {
             rx,
             settings: Settings::default(),
@@ -46,8 +47,24 @@ pub fn run() {
 }
 
 fn visuals(mut v: egui::Visuals) -> egui::Visuals {
+    let hairline = Color32::from_rgba_unmultiplied(INK.r(), INK.g(), INK.b(), 28);
+    v.override_text_color = Some(INK);
+    v.panel_fill = PAPER;
+    v.window_fill = PAPER;
+    v.extreme_bg_color = Color32::WHITE;
+    v.hyperlink_color = ACCENT;
     v.selection.bg_fill = ACCENT;
+    v.selection.stroke.color = Color32::WHITE;
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, hairline);
+    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        // bg_fill is the slider rail and checkbox box; weak_bg_fill is buttons and fields.
+        w.bg_fill = TRACK;
+        w.weak_bg_fill = Color32::WHITE;
+        w.bg_stroke = Stroke::new(1.5, INK);
+        w.fg_stroke.color = INK;
+    }
     v.widgets.hovered.bg_stroke.color = ACCENT;
+    v.widgets.active.bg_stroke.color = ACCENT;
     v
 }
 
@@ -105,19 +122,21 @@ impl SettingsApp {
                 ui.label(RichText::new(self.t("appName")).size(20.0).strong());
                 ui.label(RichText::new(self.status_line()).strong());
                 let today = &self.status.today;
-                ui.label(RichText::new(tr(&self.lang, "set.stats", &[&today.eyes, &today.walks, &today.skipped])).size(12.5).color(MUTED));
+                ui.label(RichText::new(tr(&self.lang, "set.stats", &[&today.eyes, &today.walks, &today.skipped])).size(12.0).color(MUTED));
                 if let Some((id, _)) = self.previewing {
                     let caption = format!("{}: {}", self.t(&format!("ex.{id}.title")), self.t(&format!("ex.{id}.hint")));
-                    ui.label(RichText::new(caption).size(12.5).color(MUTED));
+                    ui.label(RichText::new(caption).size(12.0).color(MUTED));
                 }
             });
             ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
-                ui.vertical(|ui| {
+                ui.with_layout(Layout::top_down(Align::RIGHT), |ui| {
                     let paused = self.status.status.paused;
-                    if ui.button(self.t(if paused { "set.btn.resume" } else { "set.btn.pause" })).clicked() {
+                    if pixel_button(ui, &self.t(if paused { "set.btn.resume" } else { "set.btn.pause" }), false).clicked() {
                         if paused { command("resume", None) } else { command("pause", Some("30".into())) }
                     }
-                    if ui.button(self.t("set.btn.reset")).clicked() {
+                    ui.add_space(4.0);
+                    // Rarely needed and undoes progress: a quiet link, not a second button.
+                    if ui.add(egui::Link::new(RichText::new(self.t("set.btn.reset")).size(12.0).color(MUTED))).clicked() {
                         command("reset", None);
                     }
                 });
@@ -166,7 +185,7 @@ fn command(name: &str, arg: Option<String>) {
 
 /// One settings row: label (with an optional note) on the left, the control on the right.
 fn row(ui: &mut Ui, label: &str, note: Option<String>, enabled: bool, control: impl FnOnce(&mut Ui)) {
-    ui.add_space(2.0);
+    ui.add_space(4.0);
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.set_max_width(ui.available_width() * 0.62);
@@ -177,7 +196,7 @@ fn row(ui: &mut Ui, label: &str, note: Option<String>, enabled: bool, control: i
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.add_enabled_ui(enabled, control));
     });
-    ui.add_space(2.0);
+    ui.add_space(4.0);
     ui.separator();
 }
 
@@ -186,12 +205,22 @@ fn number(ui: &mut Ui, value: &mut f64, limit: Limit) {
 }
 
 fn card(ui: &mut Ui, title: &str, body: impl FnOnce(&mut Ui)) {
-    ui.add_space(10.0);
-    ui.label(RichText::new(title).size(15.0).strong());
-    egui::Frame::group(ui.style()).corner_radius(12.0).inner_margin(egui::Margin::symmetric(14, 4)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        body(ui);
-    });
+    ui.add_space(16.0);
+    ui.label(RichText::new(title).size(16.0).strong());
+    ui.add_space(4.0);
+    // Leave room for the hard shadow: the scroll area clips whatever sticks out.
+    let width = ui.available_width() - 4.0;
+    egui::Frame::NONE
+        .fill(Color32::WHITE)
+        .stroke(Stroke::new(2.0, INK))
+        .corner_radius(12.0)
+        .inner_margin(egui::Margin::symmetric(16, 8))
+        .shadow(egui::Shadow { offset: [4, 4], blur: 0, spread: 0, color: Color32::from_rgba_unmultiplied(INK.r(), INK.g(), INK.b(), 60) })
+        .show(ui, |ui| {
+            ui.set_width(width - 36.0);
+            body(ui);
+        });
+    ui.add_space(4.0);
 }
 
 impl eframe::App for SettingsApp {
@@ -209,13 +238,13 @@ impl eframe::App for SettingsApp {
         let t = |key: &str| tr(&l, key, &[]);
 
         egui::Panel::top("header").show(ui, |ui| {
-            ui.add_space(6.0);
+            ui.add_space(8.0);
             self.header(ui);
-            ui.add_space(6.0);
+            ui.add_space(8.0);
         });
         egui::Panel::bottom("footer").show(ui, |ui| {
             let wayland = if info.wayland { " (Wayland)" } else { "" };
-            ui.label(RichText::new(format!("v{} · {}{wayland} · cursor: {} · idle: {}", info.version, info.platform, info.cursor_mode, info.idle_source)).size(11.5).color(MUTED));
+            ui.label(RichText::new(format!("v{} · {}{wayland} · cursor: {} · idle: {}", info.version, info.platform, info.cursor_mode, info.idle_source)).size(12.0).color(MUTED));
         });
 
         let s = &mut self.settings;
@@ -272,8 +301,8 @@ impl eframe::App for SettingsApp {
                             }
                         });
                     }
-                    ui.add_space(6.0);
-                    if ui.button(t("set.btn.eyeNow")).clicked() {
+                    ui.add_space(8.0);
+                    if pixel_button(ui, &t("set.btn.eyeNow"), false).clicked() {
                         command("eyeNow", None);
                     }
                     ui.add_space(4.0);
@@ -289,8 +318,8 @@ impl eframe::App for SettingsApp {
                     row(ui, &t("set.walk.requireIdle"), note, info.idle_reliable, |ui| drop(ui.checkbox(&mut w.require_idle, "")));
                     row(ui, &t("set.walk.strict"), None, true, |ui| drop(ui.checkbox(&mut w.strict, "")));
                     row(ui, &t("set.walk.sound"), None, true, |ui| drop(ui.checkbox(&mut w.sound, "")));
-                    ui.add_space(6.0);
-                    if ui.button(t("set.btn.walkNow")).clicked() {
+                    ui.add_space(8.0);
+                    if pixel_button(ui, &t("set.btn.walkNow"), false).clicked() {
                         command("walkNow", None);
                     }
                     ui.add_space(4.0);

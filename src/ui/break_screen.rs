@@ -118,16 +118,16 @@ impl eframe::App for BreakApp {
                     .fill(PAPER)
                     .stroke(Stroke::new(3.0, INK))
                     .corner_radius(14.0)
-                    .inner_margin(egui::Margin { left: 23, right: 23, top: 17, bottom: 15 })
+                    .inner_margin(egui::Margin { left: 24, right: 24, top: 16, bottom: 16 })
                     .shadow(egui::Shadow { offset: [5, 5], blur: 0, spread: 0, color: Color32::from_rgba_unmultiplied(0x3b, 0x2a, 0x40, 90) });
                 let out = frame.show(ui, |ui| {
-                    ui.set_width(CARD_W - 52.0);
+                    ui.set_width(CARD_W - 54.0);
                     ui.visuals_mut().override_text_color = Some(INK);
                     let (rect, _) = ui.allocate_exact_size(vec2(FACE_W as f32, WALKER_H as f32) * SCALE, egui::Sense::hover());
                     self.sprite.paint(ui.painter(), rect, Color32::WHITE);
                     ui.add_space(4.0);
                     ui.label(RichText::new(tr(lang, if s.done { "break.doneTitle" } else { "break.title" }, &[])).size(24.0).strong().color(INK));
-                    ui.add_space(6.0);
+                    ui.add_space(8.0);
                     let text = if s.done { tr(lang, "break.doneText", &[]) } else { tip(lang, s.tip).to_string() };
                     ui.allocate_ui(vec2(ui.available_width(), 38.0), |ui| ui.vertical_centered(|ui| ui.label(RichText::new(text).size(15.0))));
                     ui.add_space(8.0);
@@ -149,13 +149,16 @@ impl eframe::App for BreakApp {
                     };
                     let status = if s.done { String::new() } else { tr(lang, status_key, &[]) };
                     ui.label(RichText::new(status).size(13.0).color(status_color));
-                    ui.add_space(10.0);
+                    ui.add_space(12.0);
                     ui.horizontal(|ui| {
                         let snooze = tr(lang, "break.snooze", &[&tr(lang, "time.min", &[&s.snooze_min])]);
                         let buttons: Vec<(&str, String, bool)> = if s.done {
                             vec![("close", tr(lang, "break.close", &[]), true)]
                         } else if s.strict {
                             vec![]
+                        } else if s.can_finish_early() {
+                            // Already walked a bit: snoozing makes no sense now, finishing does.
+                            vec![("finish", tr(lang, "break.finish", &[]), true), ("skip", tr(lang, "break.skip", &[]), false)]
                         } else {
                             vec![("snooze", snooze, false), ("skip", tr(lang, "break.skip", &[]), false)]
                         };
@@ -170,7 +173,7 @@ impl eframe::App for BreakApp {
                         self.buttons_w = ui.min_rect().right() - x0;
                     });
                     if s.strict && !s.done {
-                        ui.add_space(10.0);
+                        ui.add_space(12.0);
                         ui.label(RichText::new(tr(lang, "break.strictNote", &[])).size(12.0).color(MUTED));
                     }
                 });

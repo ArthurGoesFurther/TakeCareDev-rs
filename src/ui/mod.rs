@@ -10,7 +10,8 @@ use eframe::egui::{self, Color32, ColorImage, TextureHandle, TextureOptions};
 
 pub const INK: Color32 = Color32::from_rgb(0x3b, 0x2a, 0x40);
 pub const PAPER: Color32 = Color32::from_rgb(0xff, 0xfd, 0xf6);
-pub const ACCENT: Color32 = Color32::from_rgb(0x7b, 0x6c, 0xf6);
+/// Dark enough for white text (about 6:1).
+pub const ACCENT: Color32 = Color32::from_rgb(0x5b, 0x4b, 0xd6);
 pub const TRACK: Color32 = Color32::from_rgb(0xef, 0xe6, 0xd6);
 pub const MUTED: Color32 = Color32::from_rgb(0x6f, 0x63, 0x78);
 
@@ -102,7 +103,7 @@ impl Sprite {
     }
 }
 
-/// Retro "button with a hard shadow" look shared by the break screen.
+/// Retro ink-outlined button shared by the break card and the settings window.
 pub fn pixel_button(ui: &mut egui::Ui, text: &str, primary: bool) -> egui::Response {
     let color = if primary { Color32::WHITE } else { INK };
     let button = egui::Button::new(egui::RichText::new(text).color(color).size(14.0).strong())

@@ -367,9 +367,8 @@ impl Daemon {
         self.broadcast_break();
     }
 
-    fn broadcast_break(&mut self) {
-        let Some(b) = &mut self.brk else { return };
-        let view = BreakView {
+    fn break_view(b: &Break) -> BreakView {
+        BreakView {
             done: b.done,
             total: b.total,
             remaining: b.remaining,
@@ -380,7 +379,12 @@ impl Daemon {
             sound: b.sound,
             tip: b.tip,
             lang: b.lang.clone(),
-        };
+        }
+    }
+
+    fn broadcast_break(&mut self) {
+        let Some(b) = &mut self.brk else { return };
+        let view = Self::break_view(b);
         for (_, p) in &mut b.procs {
             p.send(&ToChild::Break(view.clone()));
         }
@@ -554,6 +558,7 @@ impl Daemon {
                 match action.as_str() {
                     "snooze" => self.end_break(Some(WalkResult::Snoozed)),
                     "skip" => self.end_break(Some(WalkResult::Skipped)),
+                    "finish" if Self::break_view(b).can_finish_early() => self.end_break(Some(WalkResult::Done)),
                     _ => {}
                 }
             }
