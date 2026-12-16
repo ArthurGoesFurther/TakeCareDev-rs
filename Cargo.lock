@@ -3375,7 +3375,7 @@ dependencies = [
 
 [[package]]
 name = "takecaredev"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "chrono",
  "core-graphics 0.25.0",
